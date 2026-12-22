@@ -76,9 +76,15 @@
       } catch (e) { /* 沒聲音也不影響使用 */ }
     }
   };
-  function sndUI() { var b = $('#snd'); b.setAttribute('aria-pressed', Snd.on ? 'true' : 'false'); $('#snd-txt').textContent = Snd.on ? '音效開' : '音效關'; }
+  function sndUI() { var b = $('#snd'); b.setAttribute('aria-pressed', Snd.on ? 'true' : 'false'); $('#snd').setAttribute('aria-label', '音效'); }
   $('#snd').addEventListener('click', function () { Snd.on = !Snd.on; save('bco.snd', Snd.on); sndUI(); Snd.play('pick'); });
   sndUI();
+  var musOn = load('bco.mus', true) !== false;
+  function musUI() { $('#mus').setAttribute('aria-pressed', musOn ? 'true' : 'false'); Music.set(musOn); }
+  $('#mus').addEventListener('click', function () { musOn = !musOn; save('bco.mus', musOn); musUI(); toast(musOn ? '音樂開了' : '音樂關了'); });
+  musUI();
+  // 計時實驗與嚴肅量表保持安靜，免得干擾作答
+  function moodFor(name, t) { return t && (t.serious || (t.cat === 'lab' && name === 'play')) ? null : name === 'play' ? 'quiz' : name === 'museum' || name === 'guide' ? 'museum' : 'shop'; }
 
   /* ---------- 提示、彩紙、鐵捲門 ---------- */
   var toastT;
@@ -391,10 +397,13 @@ var discuss = dis.length ? fold('課堂討論題', '<ol>' + dis.map(function (d)
   }
 
   /* ---------- 博物館 ---------- */
-  function museum() {
-    main.innerHTML = '<div class="museum dark"><div class="wrap">' + '<h1 tabindex="-1">測驗博物館</h1><p style="max-width:38em;margin-top:10px">這一區是非賣品。點一件展品，看看它的故事。</p><div class="exhibits">' +
-      MUSEUM.map(function (m) {
-        return '<details class="exhibit"><summary><span class="exhibit__case">' + Art.svg('museum-' + m.id) + '</span><span class="exhibit__name">' + esc(m.name) + '</span><span class="exhibit__year">' + esc(m.year) + '</span></summary><div class="exhibit__in"><p>' + esc(m.what) + '</p><h3>館藏趣聞</h3><p>' + esc(m.fact) + '</p><h3>為什麼這裡不能做</h3><p>' + esc(m.why) + '</p></div></details>';
+  function museum(arg) {
+    var hall = HALLS.filter(function (x) { return x[0] === arg; })[0] || HALLS[0];
+    main.innerHTML = '<div class="museum dark"><div class="wrap"><h1 tabindex="-1">測驗博物館</h1><p style="max-width:38em;margin-top:10px">這裡有 ' + MUSEUM.length + ' 件非賣品，分在四個館。點一件展品，看看它的故事。</p>' +
+      '<nav class="chips halls" aria-label="展館">' + HALLS.map(function (x) { return '<a class="chip" href="#museum-' + x[0] + '"' + (x === hall ? ' aria-current="true"' : '') + '>' + esc(x[1]) + '</a>'; }).join('') + '</nav>' +
+      '<p class="halls__d">' + esc(hall[2]) + '</p><div class="exhibits">' +
+      MUSEUM.filter(function (m) { return m.hall === hall[0]; }).map(function (m) {
+        return '<details class="exhibit"><summary><span class="exhibit__case">' + Art.svg('museum-' + m.id) + '</span><span class="exhibit__name">' + esc(m.name) + '</span><span class="exhibit__year">' + esc(m.year) + '</span></summary><div class="exhibit__in"><p>' + esc(m.what) + '</p><h3>館藏趣聞</h3><p>' + esc(m.fact) + '</p><h3>為什麼只能看</h3><p>' + esc(m.why) + '</p></div></details>';
       }).join('') + '</div></div></div>';
   }
 
@@ -424,11 +433,12 @@ var discuss = dis.length ? fold('課堂討論題', '<ol>' + dis.map(function (d)
   function route() {
     var h = location.hash.replace(/^#/, ''); if (!/^[A-Za-z0-9-]*$/.test(h)) h = '';
     if (!h) h = 'home';
-    var m = /^(test|play|result|shelf|dex)-(.+)$/.exec(h), name = m ? m[1] : h, arg = m ? m[2] : null;
+    var m = /^(test|play|result|shelf|dex|museum)-(.+)$/.exec(h), name = m ? m[1] : h, arg = m ? m[2] : null;
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* 忽略 */ } });
     var keep = false, t = arg && byId(arg);
     if (name === 'home') home(); else if (name === 'shelf') shelf(arg); else if (name === 'test') test(arg); else if (name === 'play') playView(arg);
-    else if (name === 'result') resultView(arg); else if (name === 'dex') keep = dexView(arg); else if (name === 'museum') museum(); else if (name === 'guide') guide(); else notfound();
+    else if (name === 'result') resultView(arg); else if (name === 'dex') keep = dexView(arg); else if (name === 'museum') museum(arg); else if (name === 'guide') guide(); else notfound();
+    Music.mood(moodFor(name, t));
     document.title = (t ? t.title + '｜' : TITLES[name] ? TITLES[name] + '｜' : '') + '腦內福利社' + (name === 'home' ? '｜心理測驗販賣部' : '');
     var nav = name === 'test' || name === 'play' || name === 'result' ? 'shelf' : name;
     $$('.nav a').forEach(function (a) { if (a.getAttribute('data-nav') === nav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });

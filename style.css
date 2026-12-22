@@ -553,3 +553,9 @@ h1, h2, h3 { text-wrap: balance; }
 .page__d { margin: -8px 0 24px; } .aisle-sec h2 + .shelf { margin-top: 24px; } .aisle-sec__more { margin: 32px 0 0; }
 .folds .dexgroup .dexgrid { padding: 8px 0 28px; } .folds .dexgroup > summary .num { font-size: 18px; }
 .dexhead + .folds, .dexdetail + .folds { margin-top: 32px; }
+/* 音樂鈕、博物館分館 */
+.sndbox { grid-area: snd; display: flex; gap: 8px; } .sndbox .snd { min-width: 44px; justify-content: center; } .snd[aria-pressed="false"] { opacity: .65; border-style: dashed; }
+@media (max-width: 719px) { .snd__t { display: none; } .sndbox .snd { padding: 4px 10px; } }
+.halls { margin-top: 28px; } .museum .chip { background: #34312c; color: var(--paper); border-color: #8d877a; } .museum .chip[aria-current] { background: var(--yel); color: var(--ink); border-color: var(--yel); } .halls__d { margin: 22px 0 0; }
+@media (max-width: 420px) { .halls { gap: 8px; } .halls .chip { padding-left: 11px; padding-right: 11px; font-size: 15px; } }
+.museum .exhibit__case { background: none; border-radius: 0; padding: 0; width: 170px; }
