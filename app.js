@@ -122,6 +122,11 @@
     return '<div class="wrap empty"><div class="pokeable alive">' + Art.svg(art || 'f-ice') + '</div><h1 tabindex="-1">' + esc(title) + '</h1><p>' + esc(text) + '</p><a class="btn" href="#shelf">去逛全部商品</a></div>';
   }
 
+  /* ---------- 附加功能（features.js） ---------- */
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1, j, t; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  var X = window.Extra({ $: $, $$: $$, esc: esc, load: load, save: save, byId: byId, pick: pick, later: later, shuffle: shuffle, toast: toast, confetti: confetti, main: main, Snd: Snd, fold: fold, testArt: testArt, notfound: function () { notfound(); }, results: function () { return results; }, dexN: dexCount, still: function () { return RM || X.still(); }, musOn: function () { return musOn; }, cleanup: function (f) { cleanups.push(f); } });
+  RM = RM || X.still();
+
   /* ---------- 首頁 ---------- */
   var CAPC = ['#f0503a', '#3a6df0', '#33b36b', '#ff8fb3', '#ff8a2b', '#9a7cf0', '#19a7a8', '#ffc928'];
   function capsule(r, col) {
@@ -224,15 +229,16 @@
   }
 
   /* ---------- 全部商品 ---------- */
-  function shelfSec(name, desc, list, more) {
-    return '<section class="aisle-sec">' + (name ? '<h2>' + esc(name) + '</h2>' : '') + (desc ? '<p class="aisle-sec__d">' + esc(desc) + '</p>' : '') + '<div class="shelf">' + list.map(pack).join('') + '</div>' + (more || '') + '</section>';
+  function shelfSec(name, desc, list, more, n) {
+    n = n || 12; // 先擺幾個，其他按「再看」
+    return '<section class="aisle-sec">' + (name ? '<h2>' + esc(name) + '</h2>' : '') + (desc ? '<p class="aisle-sec__d">' + esc(desc) + '</p>' : '') + '<div class="shelf">' + list.slice(0, more ? list.length : n).map(pack).join('') + '</div>' + (more || (list.length > n ? '<p class="aisle-sec__more"><button type="button" class="btn btn--paper" data-act="more" data-ids="' + list.slice(n).map(function (t) { return t.id; }).join(' ') + '">再看 ' + (list.length - n) + ' 個</button></p>' : '')) + '</section>';
   }
   function shelf(arg) {
     var cat = arg && AISLE[arg] ? arg : null, aud = AUDIENCE.filter(function (a) { return a.id === arg; })[0], h = '';
     var tabs = [['', '全部']].concat(CATS.map(function (c) { return [c.id, c.name]; }), AUDIENCE.map(function (a) { return [a.id, a.name]; })), now = aud ? aud.id : cat || '';
     var chips = tabs.map(function (x) { return '<a class="chip" href="#shelf' + (x[0] ? '-' + esc(x[0]) : '') + '"' + (x[0] === now ? ' aria-current="true"' : '') + '>' + esc(x[1]) + '</a>'; }).join('');
-    if (aud) h = CATS.map(function (c) { var l = TESTS.filter(function (t) { return t.cat === c.id && (t.aud || []).indexOf(aud.key) >= 0; }); return l.length ? shelfSec(c.name, '', l) : ''; }).join('');
-    else if (cat) h = THEMES[cat].map(function (th) { return shelfSec(th[1], '', th[2].split(' ').map(byId).filter(Boolean)); }).join('');
+    if (aud) h = CATS.map(function (c) { var l = TESTS.filter(function (t) { return t.cat === c.id && (t.aud || []).indexOf(aud.key) >= 0; }); return l.length ? shelfSec(c.name, '', l, '', 6) : ''; }).join('');
+    else if (cat) h = THEMES[cat].map(function (th) { return shelfSec(th[1], '', th[2].split(' ').map(byId).filter(Boolean), '', 3); }).join('');
     else h = CATS.map(function (c) {
       // 每個主題輪流挑一個，總共六個
       var th = THEMES[c.id].map(function (x) { return x[2].split(' '); }), l = [], i, j;
@@ -241,12 +247,18 @@
       return shelfSec(c.name, c.desc, l.filter(Boolean), '<p class="aisle-sec__more"><a class="btn btn--paper" href="#shelf-' + esc(c.id) + '">看全部 ' + n + ' 個</a></p>');
     }).join('');
     main.innerHTML = '<div class="wrap page"><h1 tabindex="-1">' + esc(aud ? aud.name : cat ? catOf(cat).name : '全部商品') + '</h1>' + (aud || cat ? '<p class="page__d">' + esc(aud ? aud.desc : catOf(cat).desc) + '</p>' : '') +
-      '<nav class="chips" aria-label="貨架">' + chips + '</nav><label class="find"><span>找測驗</span><input type="search" id="find" placeholder="例如：壓力、朋友、記憶" autocomplete="off"></label><div id="shelfbox">' + h + '</div></div>';
-    $('#find').addEventListener('input', function () {
-      var q = this.value.trim().toLowerCase(), box = $('#shelfbox'); if (!q) { box.innerHTML = h; return; }
-      var l = TESTS.filter(function (t) { var th = THEMES[t.cat].filter(function (x) { return x[2].split(' ').indexOf(t.id) >= 0; })[0]; return (t.title + t.hook + t.source + (th ? th[1] : '')).toLowerCase().indexOf(q) >= 0; });
+      '<nav class="chips" aria-label="貨架">' + chips + '</nav><label class="find"><span>找測驗</span><input type="search" id="find" placeholder="例如：壓力、朋友、記憶" autocomplete="off"></label>' + X.filterBar() + '<div id="shelfbox">' + h + '</div></div>';
+    // 搜尋、只看沒玩過、排序，三個條件一起算
+    var base = TESTS.filter(function (t) { return aud ? (t.aud || []).indexOf(aud.key) >= 0 : cat ? t.cat === cat : true; });
+    function refresh() {
+      var q = $('#find').value.trim().toLowerCase(), isOn = function (i) { return $(i).getAttribute('aria-pressed') === 'true'; }, fresh = isOn('#xnew'), hi = isOn('#xsci'), lo = isOn('#xfun'), box = $('#shelfbox');
+      if (!q && !fresh && !hi && !lo) { box.innerHTML = h; return; }
+      var done = fresh ? X.played() : [], l = (q ? TESTS : base).filter(function (t) { if (done.indexOf(t.id) >= 0) return false; if (!q) return true; var th = THEMES[t.cat].filter(function (x) { return x[2].split(' ').indexOf(t.id) >= 0; })[0]; return (t.title + t.hook + t.source + (th ? th[1] : '')).toLowerCase().indexOf(q) >= 0; });
+      if (hi) l.sort(function (a, b) { return b.sci - a.sci; }); if (lo) l.sort(function (a, b) { return a.sci - b.sci; });
       box.innerHTML = l.length ? shelfSec('找到 ' + l.length + ' 個', '', l) : '<p class="aisle-sec">架上沒有這個。換個詞試試，例如「朋友」。</p>';
-    });
+    }
+    $('#find').addEventListener('input', refresh);
+    ['#xnew', '#xsci', '#xfun'].forEach(function (i) { $(i).addEventListener('click', function () { var v = this.getAttribute('aria-pressed') !== 'true'; if (v && i !== '#xnew') $(i === '#xsci' ? '#xfun' : '#xsci').setAttribute('aria-pressed', 'false'); this.setAttribute('aria-pressed', v); refresh(); }); });
   }
 
   /* ---------- 測驗介紹 ---------- */
@@ -259,7 +271,7 @@
       '<p class="intro__meta">約 ' + esc(t.minutes) + ' 分鐘　' + count(t) + (t.min ? '　' + esc(t.min) : '') + '</p><p class="intro__how">' + esc(t.instr) + '</p>' +
       '<div class="btnrow"><a class="btn btn--red btn--big" href="#play-' + esc(t.id) + '">' + (t.serious ? '開始作答' : t.cat === 'lab' ? '開始實驗' : '拆開來玩') + '</a>' + (prev ? '<a class="btn btn--paper btn--big" href="#result-' + esc(t.id) + '">上次的結果</a>' : '') + '</div>' +
       '</div></div><div class="folds">' + fold(sciLine(t.sci), sciLabel(t)) +
-      fold('課堂討論題', '<ol>' + (t.discuss || []).map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ol>') + '</div></div>';
+      fold('課堂討論題', '<ol>' + (t.discuss || []).map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ol>') + X.testMore(t) + '</div></div>';
   }
 
   /* ---------- 作答 ---------- */
@@ -270,7 +282,7 @@
     save('bco.res', keep);
   }
   function finish(t, r) {
-    results[t.id] = r; saveRes();
+    X.onFinish(t, r); results[t.id] = r; saveRes();
     var isNew = false;
     if (r.art && Art.has(r.art)) { var p = dex[r.art]; isNew = !p; dex[r.art] = { t: t.serious ? t.title : r.title, g: t.serious ? '這份量表的分數不會留在裝置上。' : r.tagline, test: t.id, n: (p ? p.n : 0) + 1 }; save('bco.dex', dex); }
     freshId = { id: t.id, isNew: isNew };
@@ -291,7 +303,7 @@
     cleanups.push(function () { play = null; });
     main.innerHTML = '<div class="wrap play ' + cls(t) + '">' + head +
       '<div class="lane"><div class="lane__run" aria-hidden="true"><div class="walker" id="walker">' + Art.svg(testArt(t)) + '</div></div><div class="lane__track" role="progressbar" aria-label="作答進度" aria-valuemin="0" aria-valuemax="' + items.length + '" id="track"><i></i></div></div>' +
-      '<div id="qbox"></div><div class="play__foot"><button type="button" class="btn btn--paper btn--sm" data-act="prev" id="prev">上一題</button><p class="hint">鍵盤：<span class="kbd">1</span>～<span class="kbd" id="kmax">5</span> 直接選，<span class="kbd">←</span> 回上一題</p></div></div>';
+      '<div id="qbox"></div><div class="play__foot"><button type="button" class="btn btn--paper btn--sm" data-act="prev" id="prev">上一題</button><button type="button" class="btn btn--paper btn--sm" data-x="say">唸題目</button><p class="hint">鍵盤：<span class="kbd">1</span>～<span class="kbd" id="kmax">5</span> 直接選，<span class="kbd">←</span> 回上一題</p></div></div>';
     drawQ('in');
   }
   function drawQ(dir) {
@@ -304,7 +316,7 @@
     $('#track').setAttribute('aria-valuenow', p.i); $('#track i').style.width = (p.i / n * 100) + '%';
     var w = $('#walker'); w.style.left = (p.i / Math.max(1, n - 1) * 100) + '%'; w.classList.remove('step'); void w.offsetWidth; w.classList.add('step');
     $('#prev').disabled = p.i === 0; $('#kmax').textContent = it.options.length;
-    p.lock = false;
+    p.lock = false; X.onQ(p.t);
     if (dir !== 'first') { var q = $('#qtext'); try { q.focus({ preventScroll: true }); } catch (e) { q.focus(); } }
   }
   function choose(k) {
@@ -314,7 +326,7 @@
     setTimeout(function () {
       if (play !== p) return;
       if (p.i < p.items.length - 1) { p.i++; drawQ('in'); }
-      else { $('#track i').style.width = '100%'; var r; try { r = Core.score(p.t, p.ans.slice()); } catch (e) { toast('計分時出了點問題，請重新作答一次。'); p.lock = false; return; } finish(p.t, r); }
+      else { $('#track i').style.width = '100%'; var r; try { r = Core.score(p.t, p.ans.slice()); if (p.t.mode === 'type') r._a = p.ans.join(''); } catch (e) { toast('計分時出了點問題，請重新作答一次。'); p.lock = false; return; } finish(p.t, r); }
     }, RM ? 0 : 190);
   }
   function prevQ() { var p = play; if (!p || p.lock || p.i === 0) return; p.i--; Snd.play('back'); drawQ('in-back'); }
@@ -342,8 +354,8 @@ var discuss = dis.length ? fold('課堂討論題', '<ol>' + dis.map(function (d)
       '<div class="res__hero"><div class="res__art pokeable alive' + (fresh ? ' show' : '') + '">' + Art.svg(art, { label: r.title }) + '</div><div class="res__txt"><p class="res__kicker">' + kicker + '</p><h1 tabindex="-1">' + esc(r.title) + '</h1><p class="res__tag">' + esc(r.tagline) + '</p>' +
       (fresh && fresh.isNew && !serious ? '<span class="newdex">' + '圖鑑新增！目前 ' + dexCount() + ' / ' + Art.ids.length + ' 隻</span>' : '') + '</div></div>' +
       '<div class="res__body narrow"><section class="block prose">' + (r.body || []).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</section>' + trap + truth +
-      '<div id="after"' + (hasTrap ? ' hidden' : '') + ' style="display:' + (hasTrap ? 'none' : 'grid') + '">' + meters + care + facts + '<div class="folds">' + sci + discuss + '</div></div>' +
-      '<div class="btnrow"><a class="btn" href="#shelf">再挑一包</a><a class="btn btn--paper" href="#play-' + esc(t.id) + '">重做一次</a><button type="button" class="btn btn--paper" data-act="copy">複製結果</button></div><div id="copyslot"></div></div></div>';
+      '<div id="after"' + (hasTrap ? ' hidden' : '') + ' style="display:' + (hasTrap ? 'none' : 'grid') + '">' + meters + care + facts + '<div class="folds">' + sci + discuss + X.resultMore(t, r) + '</div></div>' +
+      '<div class="btnrow">' + X.duoBack(t) + '<a class="btn" href="#shelf">再挑一包</a><a class="btn btn--paper" href="#play-' + esc(t.id) + '">重做一次</a><button type="button" class="btn btn--paper" data-act="copy">複製結果</button></div><div id="copyslot"></div></div></div>';
     var fill = function () { $$('.meter__track i').forEach(function (i) { i.style.width = i.getAttribute('data-w') + '%'; }); };
     if (RM) fill(); else later(fill, fresh ? 700 : 120);
     if (fresh && !serious) later(function () { var b = $('.res__art'); if (!b) return; var q = b.getBoundingClientRect(); confetti(q.left + q.width / 2, q.top + q.height / 2, 54); Snd.play('win'); }, 950);
@@ -397,14 +409,22 @@ var discuss = dis.length ? fold('課堂討論題', '<ol>' + dis.map(function (d)
   }
 
   /* ---------- 博物館 ---------- */
+  function exhibit(m, open) {
+    var hall = HALLS.filter(function (x) { return x[0] === m.hall; })[0];
+    return '<details class="exhibit' + (X.seen(m.id) ? ' seen' : '') + '" data-id="' + esc(m.id) + '"' + (open ? ' open' : '') + '><summary><span class="exhibit__case">' + Art.svg('museum-' + m.id) + '</span><span class="exhibit__name">' + esc(m.name) + '</span><span class="exhibit__year">' + esc(m.year) + '</span></summary><div class="exhibit__in"><p>' + esc(m.what) + '</p><h3>館藏趣聞</h3><p>' + esc(m.fact) + '</p><h3>' + esc(hall[3]) + '</h3><p>' + esc(m.why) + '</p>' + X.musExtra(m) + '</div></details>';
+  }
+  // 每館先擺十二件，其他按鈕再拿出來
+  function exhibits(l) { return '<div class="exhibits">' + l.slice(0, 12).map(function (m) { return exhibit(m); }).join('') + '</div>' + (l.length > 12 ? '<p class="aisle-sec__more"><button type="button" class="btn" data-act="moremus" data-ids="' + l.slice(12).map(function (m) { return m.id; }).join(' ') + '">再看 ' + (l.length - 12) + ' 件</button></p>' : ''); }
+  function museumById(i) { return MUSEUM.filter(function (m) { return m.id === i; })[0]; }
   function museum(arg) {
-    var hall = HALLS.filter(function (x) { return x[0] === arg; })[0] || HALLS[0];
-    main.innerHTML = '<div class="museum dark"><div class="wrap"><h1 tabindex="-1">測驗博物館</h1><p style="max-width:38em;margin-top:10px">這裡有 ' + MUSEUM.length + ' 件非賣品，分在四個館。點一件展品，看看它的故事。</p>' +
-      '<nav class="chips halls" aria-label="展館">' + HALLS.map(function (x) { return '<a class="chip" href="#museum-' + x[0] + '"' + (x === hall ? ' aria-current="true"' : '') + '>' + esc(x[1]) + '</a>'; }).join('') + '</nav>' +
-      '<p class="halls__d">' + esc(hall[2]) + '</p><div class="exhibits">' +
-      MUSEUM.filter(function (m) { return m.hall === hall[0]; }).map(function (m) {
-        return '<details class="exhibit"><summary><span class="exhibit__case">' + Art.svg('museum-' + m.id) + '</span><span class="exhibit__name">' + esc(m.name) + '</span><span class="exhibit__year">' + esc(m.year) + '</span></summary><div class="exhibit__in"><p>' + esc(m.what) + '</p><h3>館藏趣聞</h3><p>' + esc(m.fact) + '</p><h3>為什麼只能看</h3><p>' + esc(m.why) + '</p></div></details>';
-      }).join('') + '</div></div></div>';
+    if (arg === 'time') return X.musTime(); if (arg === 'quiz') return X.musQuiz();
+    var one = arg && /^x-/.test(arg) && museumById(arg.slice(2)); if (arg && /^x-/.test(arg) && !one) return notfound();
+    var hall = HALLS.filter(function (x) { return x[0] === (one ? one.hall : arg); })[0] || HALLS[0];
+    if (one) { main.innerHTML = '<div class="museum dark"><div class="wrap narrow"><a class="back" href="#museum-' + hall[0] + '">← ' + esc(hall[1]) + '</a><h1 class="vh" tabindex="-1">' + esc(one.name) + '</h1><div class="exhibits exhibits--one">' + exhibit(one, true) + '</div></div></div>'; return; }
+    var list = '<p class="halls__d">' + esc(hall[2]) + '</p>' + exhibits(MUSEUM.filter(function (m) { return m.hall === hall[0]; }));
+    main.innerHTML = '<div class="museum dark"><div class="wrap"><h1 tabindex="-1">測驗博物館</h1><p style="max-width:38em;margin-top:10px">這裡有 ' + MUSEUM.length + ' 件非賣品，分在' + ['', '', '', '', '四', '', '', '', '', '', '十'][HALLS.length] + '個館。點一件展品，看看它的故事。</p>' + X.musTop() +
+      '<nav class="chips halls" aria-label="展館">' + HALLS.map(function (x) { return '<a class="chip" href="#museum-' + x[0] + '"' + (x === hall ? ' aria-current="true"' : '') + '>' + esc(x[1]) + '</a>'; }).join('') + '</nav><div id="musbox">' + list + '</div></div></div>';
+    $('#mfind').addEventListener('input', function () { var q = this.value.trim().toLowerCase(), l = MUSEUM.filter(function (m) { return (m.name + m.en + m.year + m.what + m.fact).toLowerCase().indexOf(q) >= 0; }); $('#musbox').innerHTML = !q ? list : l.length ? '<p class="halls__d">找到 ' + l.length + ' 件</p>' + exhibits(l) : '<p class="halls__d">沒有這件。換個詞試試。</p>'; });
   }
 
   /* ---------- 看懂測驗、隱私 ---------- */
@@ -422,25 +442,25 @@ var discuss = dis.length ? fold('課堂討論題', '<ol>' + dis.map(function (d)
       '<ol class="checks">' + checks.map(function (c) { return '<li><h3>' + c[0] + '</h3><p>' + c[1] + '</p></li>'; }).join('') + '</ol><div class="folds">' +
       '<details class="fold"><summary>本店的科學含量怎麼算</summary><div class="fold__in"><p>我們看四件事：有沒有心理學理論支持、有沒有信度和效度的研究、題目是原版還是本站自己編的、結果會不會被過度解讀。分成五級：</p><ul class="tiers" style="padding:0">' +
       TIER.map(function (n, i) { return '<li class="sci--t' + i + '"><span class="sci__bar" aria-hidden="true">' + segs(i * 20 + 10) + '</span><span><b>' + n + '</b>（' + (i * 20) + '～' + (i === 4 ? 100 : i * 20 + 19) + '%）' + TIER_NOTE[i] + '</span></li>'; }).join('') + '</ul><p style="margin:12px 0 0">這個數字是編輯的粗略評估，目的是提醒你「用多認真的態度看結果」，不是官方認證，也不代表分數低的測驗不好玩。</p></div></details>' +
-      '<details class="fold"><summary>隱私說明</summary><div class="fold__in"><ul><li>你的作答、結果和圖鑑，只存在這台裝置的瀏覽器裡（localStorage）。</li><li>自尊、壓力、WHO-5 和「對自己好一點」的分數連這台裝置也不會存，重新整理就消失。</li><li>沒有帳號、沒有上傳、沒有追蹤，店員看不到你的答案。</li><li>換一台裝置、用無痕模式或清除瀏覽資料，紀錄就會消失。</li><li>頁面的字型來自 Google Fonts，載入字型時瀏覽器會連到 Google 的伺服器。</li><li>用公用電腦或借別人的手機玩完，可以按下面的按鈕清掉紀錄。</li></ul>' +
+      '<details class="fold"><summary>隱私說明</summary><div class="fold__in"><ul><li>你的作答、結果和圖鑑，只存在這台裝置的瀏覽器裡（localStorage）。收藏、心得、徽章和來訪日期也一樣。</li><li>碎紙機、心情溫度計、三件好事和分組名單都不會存。</li><li>「朋友比一比」把你的答案放進連結裡，傳給誰，誰就看得到。朗讀由瀏覽器提供，有些瀏覽器會用線上語音。</li><li>自尊、壓力、WHO-5 和「對自己好一點」的分數連這台裝置也不會存，重新整理就消失。</li><li>沒有帳號、沒有上傳、沒有追蹤，店員看不到你的答案。</li><li>換一台裝置、用無痕模式或清除瀏覽資料，紀錄就會消失。</li><li>頁面的字型來自 Google Fonts，載入字型時瀏覽器會連到 Google 的伺服器。</li><li>用公用電腦或借別人的手機玩完，可以按下面的按鈕清掉紀錄。</li></ul>' +
       '<div class="btnrow" style="margin-top:16px"><button type="button" class="btn btn--paper" data-act="wipe">清除這台裝置上的紀錄</button></div></div></details>' +
       '<details class="fold"><summary>給老師</summary><div class="fold__in"><p style="margin:0">每個測驗的介紹頁和結果頁都附「課堂討論題」。建議先讓學生玩一包純娛樂的、再玩一包硬底子的，比較兩邊的結果寫法有什麼不同。「超準靈魂掃描機」適合全班一起做，做完再揭曉。</p></div></details></div></div>';
   }
   function notfound() { main.innerHTML = empty('這個貨架是空的', '找不到這個頁面，可能是網址打錯，或這包已經下架了。'); }
 
   /* ---------- 路由 ---------- */
-  var TITLES = { home: '', shelf: '全部商品', dex: '怪獸圖鑑', museum: '測驗博物館', guide: '看懂測驗' };
+  var TITLES = { home: '', shelf: '全部商品', dex: '怪獸圖鑑', museum: '測驗博物館', guide: '看懂測驗', my: '小櫃子', tool: '小工具', 'class': '全班模式', duo: '比一比', pack: '課堂包' };
   function route() {
     var h = location.hash.replace(/^#/, ''); if (!/^[A-Za-z0-9-]*$/.test(h)) h = '';
     if (!h) h = 'home';
-    var m = /^(test|play|result|shelf|dex|museum)-(.+)$/.exec(h), name = m ? m[1] : h, arg = m ? m[2] : null;
+    var m = /^(test|play|result|shelf|dex|museum|my|tool|class|duo|pack)-(.+)$/.exec(h), name = m ? m[1] : h, arg = m ? m[2] : null;
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* 忽略 */ } });
-    var keep = false, t = arg && byId(arg);
+    X.hush(); var keep = false, t = arg && byId(arg);
     if (name === 'home') home(); else if (name === 'shelf') shelf(arg); else if (name === 'test') test(arg); else if (name === 'play') playView(arg);
-    else if (name === 'result') resultView(arg); else if (name === 'dex') keep = dexView(arg); else if (name === 'museum') museum(arg); else if (name === 'guide') guide(); else notfound();
+    else if (name === 'result') resultView(arg); else if (name === 'dex') keep = dexView(arg); else if (name === 'museum') museum(arg); else if (name === 'guide') guide(); else if (Object.prototype.hasOwnProperty.call(X.routes, name)) X.routes[name](arg); else notfound();
     Music.mood(moodFor(name, t));
     document.title = (t ? t.title + '｜' : TITLES[name] ? TITLES[name] + '｜' : '') + '腦內福利社' + (name === 'home' ? '｜心理測驗販賣部' : '');
-    var nav = name === 'test' || name === 'play' || name === 'result' ? 'shelf' : name;
+    var nav = name === 'test' || name === 'play' || name === 'result' || name === 'class' ? 'shelf' : name === 'tool' ? 'my' : name;
     $$('.nav a').forEach(function (a) { if (a.getAttribute('data-nav') === nav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (!keep) window.scrollTo(0, 0);
     var first = main.firstElementChild; if (first && !RM) { first.classList.remove('page-in'); void first.offsetWidth; first.classList.add('page-in'); }
@@ -460,8 +480,10 @@ var discuss = dis.length ? fold('課堂討論題', '<ol>' + dis.map(function (d)
       else if (act === 'prev') prevQ();
       else if (act === 'reveal') reveal();
       else if (act === 'copy') copyResult();
+      else if (act === 'more') { $('.shelf', a.closest('.aisle-sec')).insertAdjacentHTML('beforeend', a.getAttribute('data-ids').split(' ').map(function (i) { return pack(byId(i)); }).join('')); a.parentNode.remove(); }
+      else if (act === 'moremus') { $('.exhibits', a.closest('#musbox')).insertAdjacentHTML('beforeend', a.getAttribute('data-ids').split(' ').map(function (i) { return exhibit(museumById(i)); }).join('')); a.parentNode.remove(); }
       else if (act === 'wipe') {
-        if (Date.now() - wipeArmed < 5000) { try { localStorage.removeItem('bco.dex'); localStorage.removeItem('bco.res'); } catch (er) { /* 忽略 */ } dex = {}; results = {}; a.textContent = '已清除'; a.disabled = true; toast('這台裝置上的紀錄已經清掉了'); }
+        if (Date.now() - wipeArmed < 5000) { X.wipe(); dex = {}; results = {}; a.textContent = '已清除'; a.disabled = true; toast('這台裝置上的紀錄已經清掉了'); }
         else { wipeArmed = Date.now(); a.textContent = '確定要清除？再按一次'; }
       }
       return;

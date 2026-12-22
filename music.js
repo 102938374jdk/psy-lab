@@ -49,14 +49,14 @@
     if (S.shaker) for (i = 0; i < 8; i++) shake(ctx, out, t + h * i + (i % 2 ? h * .16 : 0), i % 4 === 2 ? .03 : .013);
     return q * S.beats;
   }
-  var ctx = null, main = null, voice = null, timer = 0, cur = null, want = null, on = true, awake = false, next = 0, idx = 0;
+  var ctx = null, main = null, voice = null, timer = 0, cur = null, want = null, on = true, awake = false, next = 0, idx = 0, pinned = null, level = 1;
   function tick() { if (!voice) return; while (next < ctx.currentTime + 1.2) next += bar(ctx, voice, SONGS[cur], idx++, next); }
   function sync() {
-    var target = on && awake && !document.hidden ? want : null; if (target === cur) return;
+    var target = on && awake && !document.hidden && level > 0 ? (want && pinned) || want : null; if (target === cur) return;
     if (voice) { var old = voice, n = ctx.currentTime; clearInterval(timer); old.gain.cancelScheduledValues(n); old.gain.setValueAtTime(old.gain.value, n); old.gain.linearRampToValueAtTime(0, n + .6); setTimeout(function () { old.disconnect(); }, 800); voice = null; }
     cur = target; if (!cur) return;
     try {
-      if (!ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) { cur = null; return; } ctx = new AC(); main = chain(ctx); }
+      if (!ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) { cur = null; return; } ctx = new AC(); main = chain(ctx); main.gain.value = level; }
       if (ctx.state === 'suspended') ctx.resume();
       voice = ctx.createGain(); voice.gain.setValueAtTime(0, ctx.currentTime); voice.gain.linearRampToValueAtTime(.8, ctx.currentTime + 1.5); voice.connect(main);
       next = ctx.currentTime + .15; idx = 0; tick(); timer = setInterval(tick, 400);
@@ -67,6 +67,7 @@
   document.addEventListener('visibilitychange', sync);
   window.Music = {
     mood: function (m) { want = m; sync(); }, set: function (v) { on = !!v; sync(); },
+    vol: function (v) { level = v; if (main) main.gain.value = v; sync(); }, pin: function (n) { pinned = SONGS[n] ? n : null; sync(); },
     state: function () { return { cur: cur, on: on, ctx: ctx && ctx.state }; }, SONGS: SONGS,
     render: function (name, sec) { var c = new OfflineAudioContext(1, 22050 * sec, 22050), m = chain(c), t = .1, n = 0; m.gain.value = .8; while (t < sec) t += bar(c, m, SONGS[name], n++, t); return c.startRendering(); }
   };
