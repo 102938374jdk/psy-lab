@@ -369,5 +369,6 @@ window.Labs = (() => {
     show();
   });
 
+  window.LabKit = { lab, bar, tap, res, rnd, shuffle, mean, median, clamp, ms, few };
   return Object.fromEntries(Object.entries({ reaction, stroop, gonogo, digit, iat, rotate, bias, face, wait }).map(([k, mount]) => [k, { mount }]));
 })();

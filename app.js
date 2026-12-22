@@ -218,14 +218,29 @@
   }
 
   /* ---------- 全部商品 ---------- */
+  function shelfSec(name, desc, list, more) {
+    return '<section class="aisle-sec">' + (name ? '<h2>' + esc(name) + '</h2>' : '') + (desc ? '<p class="aisle-sec__d">' + esc(desc) + '</p>' : '') + '<div class="shelf">' + list.map(pack).join('') + '</div>' + (more || '') + '</section>';
+  }
   function shelf(arg) {
-    var cat = arg && AISLE[arg] ? arg : null, aud = AUDIENCE.filter(function (a) { return a.id === arg; })[0];
+    var cat = arg && AISLE[arg] ? arg : null, aud = AUDIENCE.filter(function (a) { return a.id === arg; })[0], h = '';
     var tabs = [['', '全部']].concat(CATS.map(function (c) { return [c.id, c.name]; }), AUDIENCE.map(function (a) { return [a.id, a.name]; })), now = aud ? aud.id : cat || '';
     var chips = tabs.map(function (x) { return '<a class="chip" href="#shelf' + (x[0] ? '-' + esc(x[0]) : '') + '"' + (x[0] === now ? ' aria-current="true"' : '') + '>' + esc(x[1]) + '</a>'; }).join('');
-    var secs = aud ? [{ name: '', desc: aud.desc, list: TESTS.filter(function (t) { return (t.aud || []).indexOf(aud.key) >= 0; }).sort(function (x, y) { return x.aud.indexOf(aud.key) - y.aud.indexOf(aud.key) || TESTS.indexOf(y) - TESTS.indexOf(x); }) }]
-      : CATS.filter(function (c) { return !cat || c.id === cat; }).map(function (c) { return { name: cat ? '' : c.name, desc: c.desc, list: TESTS.filter(function (t) { return t.cat === c.id; }) }; });
-    main.innerHTML = '<div class="wrap page"><h1 tabindex="-1">' + esc(aud ? aud.name : cat ? catOf(cat).name : '全部商品') + '</h1><nav class="chips" aria-label="貨架">' + chips + '</nav>' +
-      secs.map(function (s) { return '<section class="aisle-sec">' + (s.name ? '<h2>' + esc(s.name) + '</h2>' : '') + '<p class="aisle-sec__d">' + esc(s.desc) + '</p><div class="shelf">' + s.list.map(pack).join('') + '</div></section>'; }).join('') + '</div>';
+    if (aud) h = CATS.map(function (c) { var l = TESTS.filter(function (t) { return t.cat === c.id && (t.aud || []).indexOf(aud.key) >= 0; }); return l.length ? shelfSec(c.name, '', l) : ''; }).join('');
+    else if (cat) h = THEMES[cat].map(function (th) { return shelfSec(th[1], '', th[2].split(' ').map(byId).filter(Boolean)); }).join('');
+    else h = CATS.map(function (c) {
+      // 每個主題輪流挑一個，總共六個
+      var th = THEMES[c.id].map(function (x) { return x[2].split(' '); }), l = [], i, j;
+      for (j = 0; l.length < 6 && j < 10; j++) for (i = 0; i < th.length && l.length < 6; i++) if (th[i][j]) l.push(byId(th[i][j]));
+      var n = TESTS.filter(function (t) { return t.cat === c.id; }).length;
+      return shelfSec(c.name, c.desc, l.filter(Boolean), '<p class="aisle-sec__more"><a class="btn btn--paper" href="#shelf-' + esc(c.id) + '">看全部 ' + n + ' 個</a></p>');
+    }).join('');
+    main.innerHTML = '<div class="wrap page"><h1 tabindex="-1">' + esc(aud ? aud.name : cat ? catOf(cat).name : '全部商品') + '</h1>' + (aud || cat ? '<p class="page__d">' + esc(aud ? aud.desc : catOf(cat).desc) + '</p>' : '') +
+      '<nav class="chips" aria-label="貨架">' + chips + '</nav><label class="find"><span>找測驗</span><input type="search" id="find" placeholder="例如：壓力、朋友、記憶" autocomplete="off"></label><div id="shelfbox">' + h + '</div></div>';
+    $('#find').addEventListener('input', function () {
+      var q = this.value.trim().toLowerCase(), box = $('#shelfbox'); if (!q) { box.innerHTML = h; return; }
+      var l = TESTS.filter(function (t) { var th = THEMES[t.cat].filter(function (x) { return x[2].split(' ').indexOf(t.id) >= 0; })[0]; return (t.title + t.hook + t.source + (th ? th[1] : '')).toLowerCase().indexOf(q) >= 0; });
+      box.innerHTML = l.length ? shelfSec('找到 ' + l.length + ' 個', '', l) : '<p class="aisle-sec">架上沒有這個。換個詞試試，例如「朋友」。</p>';
+    });
   }
 
   /* ---------- 測驗介紹 ---------- */
@@ -366,11 +381,12 @@ var discuss = dis.length ? fold('課堂討論題', '<ol>' + dis.map(function (d)
     }
     var groups = Art.groups.map(function (g) {
       var src = testOfArt(g.ids[0]), n = g.ids.filter(function (i) { return dex[i]; }).length;
-      return '<section class="dexgroup"><h2>' + esc(g.name) + ' <span class="num" style="font-size:.7em">' + n + '/' + g.ids.length + '</span></h2><p>' + (g.key === 'x' ? '每個測驗、每台器材各住一隻。' : (src ? '出沒地點：<a href="#test-' + esc(src.id) + '">' + esc(src.title) + '</a>' : '')) + '</p><div class="dexgrid">' +
-        g.ids.map(function (id) { var d = dex[id]; return '<a class="cell' + (d ? '' : ' locked') + '" href="#dex-' + id + '"' + (arg === id ? ' aria-current="true"' : '') + '>' + Art.svg(id) + '<b>' + (d ? esc(d.t) : '？？？') + '</b></a>'; }).join('') + '</div></section>';
+      var solo = !/-/.test(g.ids[0]), open = arg ? g.ids.indexOf(arg) >= 0 : g === Art.groups[0];
+      return '<details class="fold dexgroup"' + (open ? ' open' : '') + '><summary><span>' + esc(g.name) + '</span><span class="num">' + n + '/' + g.ids.length + '</span></summary><p>' + (solo ? '每隻各住在一個測驗裡，點牠就知道去哪裡找。' : (src ? '出沒地點：<a href="#test-' + esc(src.id) + '">' + esc(src.title) + '</a>' : '')) + '</p><div class="dexgrid">' +
+        g.ids.map(function (id) { var d = dex[id]; return '<a class="cell' + (d ? '' : ' locked') + '" href="#dex-' + id + '"' + (arg === id ? ' aria-current="true"' : '') + '>' + Art.svg(id) + '<b>' + (d ? esc(d.t) : '？？？') + '</b></a>'; }).join('') + '</div></details>';
     }).join('');
     main.innerHTML = '<div class="wrap" style="padding-bottom:70px">' + crumb([['怪獸圖鑑']]) + '<div class="dexhead"><h1 tabindex="-1" style="font-size:clamp(34px,8.6vw,60px)">怪獸圖鑑</h1><p style="margin:0">測驗結果裡住著怪獸，玩出來就會登記在這裡。紀錄只存在這台裝置。<strong>目前 ' + got + ' / ' + total + ' 隻。</strong></p>' +
-      '<div class="dexbar" role="progressbar" aria-label="圖鑑收集進度" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + got + '"><i style="width:' + (got / total * 100) + '%"></i></div></div>' + detail + groups + '</div>';
+      '<div class="dexbar" role="progressbar" aria-label="圖鑑收集進度" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + got + '"><i style="width:' + (got / total * 100) + '%"></i></div></div>' + detail + '<div class="folds">' + groups + '</div></div>';
     if (detail) { var el = $('#dexdetail'); window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - 130)); return true; }
   }
 
@@ -397,7 +413,7 @@ var discuss = dis.length ? fold('課堂討論題', '<ol>' + dis.map(function (d)
       '<ol class="checks">' + checks.map(function (c) { return '<li><h3>' + c[0] + '</h3><p>' + c[1] + '</p></li>'; }).join('') + '</ol><div class="folds">' +
       '<details class="fold"><summary>本店的科學含量怎麼算</summary><div class="fold__in"><p>我們看四件事：有沒有心理學理論支持、有沒有信度和效度的研究、題目是原版還是本站自己編的、結果會不會被過度解讀。分成五級：</p><ul class="tiers" style="padding:0">' +
       TIER.map(function (n, i) { return '<li class="sci--t' + i + '"><span class="sci__bar" aria-hidden="true">' + segs(i * 20 + 10) + '</span><span><b>' + n + '</b>（' + (i * 20) + '～' + (i === 4 ? 100 : i * 20 + 19) + '%）' + TIER_NOTE[i] + '</span></li>'; }).join('') + '</ul><p style="margin:12px 0 0">這個數字是編輯的粗略評估，目的是提醒你「用多認真的態度看結果」，不是官方認證，也不代表分數低的測驗不好玩。</p></div></details>' +
-      '<details class="fold"><summary>隱私說明</summary><div class="fold__in"><ul><li>你的作答、結果和圖鑑，只存在這台裝置的瀏覽器裡（localStorage）。</li><li>自尊、壓力和 WHO-5 的分數連這台裝置也不會存，重新整理就消失。</li><li>沒有帳號、沒有上傳、沒有追蹤，店員看不到你的答案。</li><li>換一台裝置、用無痕模式或清除瀏覽資料，紀錄就會消失。</li><li>頁面的字型來自 Google Fonts，載入字型時瀏覽器會連到 Google 的伺服器。</li><li>用公用電腦或借別人的手機玩完，可以按下面的按鈕清掉紀錄。</li></ul>' +
+      '<details class="fold"><summary>隱私說明</summary><div class="fold__in"><ul><li>你的作答、結果和圖鑑，只存在這台裝置的瀏覽器裡（localStorage）。</li><li>自尊、壓力、WHO-5 和「對自己好一點」的分數連這台裝置也不會存，重新整理就消失。</li><li>沒有帳號、沒有上傳、沒有追蹤，店員看不到你的答案。</li><li>換一台裝置、用無痕模式或清除瀏覽資料，紀錄就會消失。</li><li>頁面的字型來自 Google Fonts，載入字型時瀏覽器會連到 Google 的伺服器。</li><li>用公用電腦或借別人的手機玩完，可以按下面的按鈕清掉紀錄。</li></ul>' +
       '<div class="btnrow" style="margin-top:16px"><button type="button" class="btn btn--paper" data-act="wipe">清除這台裝置上的紀錄</button></div></div></details>' +
       '<details class="fold"><summary>給老師</summary><div class="fold__in"><p style="margin:0">每個測驗的介紹頁和結果頁都附「課堂討論題」。建議先讓學生玩一包純娛樂的、再玩一包硬底子的，比較兩邊的結果寫法有什麼不同。「超準靈魂掃描機」適合全班一起做，做完再揭曉。</p></div></details></div></div>';
   }

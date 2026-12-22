@@ -811,5 +811,7 @@
     for (i = 0; i < 2; i++) { var ex = 14 + r() * 40, ey = 60 + r() * 100, er = 5 + r() * 9; layers += '<circle cx="' + f(160 - ex) + '" cy="' + f(ey) + '" r="' + f(er) + '" fill="#fffdf6"/><circle cx="' + f(160 + ex) + '" cy="' + f(ey) + '" r="' + f(er) + '" fill="#fffdf6"/>'; }
     return '<svg class="inkblot" viewBox="0 0 320 224" role="img" aria-label="左右對稱的墨漬圖">' + layers + '</svg>';
   }
-  window.Art = { has: has, svg: svg, generic: generic, ink: ink, ids: IDS, groups: GROUPS, hash: hash, rng: rng, palette: C, INK: INK };
+  window.Art = { has: has, svg: svg, generic: generic, ink: ink, ids: IDS, groups: GROUPS, hash: hash, rng: rng, palette: C, INK: INK,
+    /* 給 art2.js 接續新增角色用（共用同一套畫法與 clipPath 編號） */
+    _D: D, _k: { INK: INK, W: W, C: C, f: f, sm: sm, rp: rp, box: box, circ: circ, st: st, ln: ln, fl: fl, ci: ci, body: body, tx: tx, g: g, eye: eye, mouth: mouth, face: face, hand: hand, arm: arm, foot: foot, legs: legs, sp: sp, heart: heart, starPts: starPts, star: star, drop: drop, steam: steam, mir: mir, dbl: dbl, oval: oval, dot: dot, CLOUD: CLOUD, CREAM: CREAM } };
 })();

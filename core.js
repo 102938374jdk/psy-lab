@@ -75,10 +75,13 @@ window.Core = (() => {
         const x = A ? (V ? ['刺蝟抱抱型', '想靠近，又怕痛', '你渴望親近，也擔心受傷，所以常常往前兩步、後退三步。慢慢來，先從一個安全的人開始。'] : ['雷達全開型', '對方打了句點，你打開調查', '你很投入、很在乎，也容易擔心。下次雷達響時，先分清楚哪些是事實、哪些是大腦寫的小說。'])
           : (V ? ['獨立星球型', '歡迎參觀，請勿久留', '你很能照顧自己，需要空間。偶爾讓別人幫個小忙，星球不會因此爆炸。'] : ['穩定 Wi-Fi 型', '訊號滿格，斷線也會自動重連', '你大致能信任別人，也能自在地做自己。關係有摩擦時，你相信可以修復。']);
         r.title = x[0]; r.tagline = x[1]; r.body = [x[2]];
+      } else if (t.win) {
+        const w = t.win[ss.reduce((m, x) => x.p > m.p ? x : m).sc.id];
+        r.title = w[0]; r.tagline = w[1]; r.body = w[2];
       } else {
         const top = ss.slice().sort((x, y) => Math.abs(y.p - 50) - Math.abs(x.p - 50))[0];
         r.title = t.rTitle; r.tagline = t.rTag;
-        r.body = [top.p === 50 ? '你的五條向度都很靠近中間，是個很會看場合切換的人。' : `你最有特色的一條是「${top.sc.label}」，位置靠近「${top.p > 50 ? top.sc.hi : top.sc.lo}」那一端。`];
+        r.body = [top.p === 50 ? '你的每一條都很靠近中間，會看場合切換。' : `你最有特色的一條是「${top.sc.label}」，位置靠近「${top.p > 50 ? top.sc.hi : top.sc.lo}」那一端。`];
       }
       return r;
     }
