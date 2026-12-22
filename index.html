@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>腦內福利社｜心理測驗販賣部</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="下課十分鐘，來買一點關於自己的東西。趣味測驗、專業量表、心理實驗，全部標示科學含量。">
+<meta name="theme-color" content="#ffc928">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Iansui&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#home" id="skip">跳到主要內容</a>
+
+<header class="top">
+  <div class="top__in">
+    <a class="logo" href="#home" aria-label="腦內福利社 首頁">
+      <span class="logo__mark" aria-hidden="true">腦</span>
+      <span class="logo__txt"><b>腦內福利社</b><small>BRAIN CO-OP</small></span>
+    </a>
+    <button type="button" class="snd" id="snd" aria-pressed="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="snd__w" d="M16 8.5q3 3.5 0 7M18.5 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="snd__x" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <span id="snd-txt">音效開</span>
+    </button>
+    <nav class="nav" aria-label="主選單">
+      <a href="#shelf" data-nav="shelf">全部商品</a>
+      <a href="#dex" data-nav="dex">怪獸圖鑑</a>
+      <a href="#museum" data-nav="museum">博物館</a>
+      <a href="#guide" data-nav="guide">看懂測驗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <noscript><p style="padding:2rem;font-size:18px">這間福利社需要開啟 JavaScript 才能營業。</p></noscript>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__in">
+    <p class="foot__big">腦內福利社</p>
+    <p>本店商品僅供自我探索與課堂討論，不能取代專業評估。作答結果只留在你這台裝置，店員看不到。</p>
+    <p class="foot__links"><a href="#shelf">全部商品</a><a href="#dex">怪獸圖鑑</a><a href="#museum">測驗博物館</a><a href="#guide">看懂測驗與隱私說明</a></p>
+  </div>
+</footer>
+
+<div class="shutter" id="shutter" aria-hidden="true"><div class="shutter__tag" id="shutter-tag">結帳中</div></div>
+<div class="fx" id="fx" aria-hidden="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="more.js"></script>
+<script src="core.js"></script>
+<script src="labs.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
